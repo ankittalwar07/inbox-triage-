@@ -1,0 +1,56 @@
+# Model tier routing for LiteLLM.
+#
+# tier-small  → classification, digest. Cheap/free, fast, tolerant of JSON-parse retries.
+# tier-quality → ONLY voice-matched reply drafting. Anthropic recommended so prompt
+#                caching engages on the (large) system prompt + voice_spec.
+#
+# Each tier lists a primary + fallbacks. The llm.py wrapper walks the list on
+# RateLimitError / provider failures so free-tier limits degrade gracefully.
+#
+# Costs are USD per 1M tokens, used for in-DB cost accounting. Update if a
+# provider changes pricing. "0.0" denotes a free tier — still counted for tokens.
+
+tiers:
+  tier-small:
+    primary:
+      model: "groq/llama-3.3-70b-versatile"
+      input_cost_per_mtok: 0.0
+      output_cost_per_mtok: 0.0
+    fallbacks:
+      - model: "gemini/gemini-2.5-flash"
+        input_cost_per_mtok: 0.30
+        output_cost_per_mtok: 2.50
+      - model: "openrouter/meta-llama/llama-3.3-70b-instruct:free"
+        input_cost_per_mtok: 0.0
+        output_cost_per_mtok: 0.0
+      - model: "anthropic/claude-haiku-4-5-20251001"
+        input_cost_per_mtok: 1.00
+        output_cost_per_mtok: 5.00
+
+  tier-quality:
+    primary:
+      model: "anthropic/claude-sonnet-4-6"
+      input_cost_per_mtok: 3.00
+      output_cost_per_mtok: 15.00
+      # Anthropic-specific: enables prompt caching on the drafting system prompt.
+      supports_prompt_caching: true
+    fallbacks:
+      - model: "anthropic/claude-haiku-4-5-20251001"
+        input_cost_per_mtok: 1.00
+        output_cost_per_mtok: 5.00
+        supports_prompt_caching: true
+      - model: "openai/gpt-4.1"
+        input_cost_per_mtok: 2.00
+        output_cost_per_mtok: 8.00
+
+# Per-stage token budgets. Enforced in agent.py before each call.
+budgets:
+  classification_body_tokens: 1500   # truncate email body to this for tier-small
+  drafting_body_tokens: 4000         # truncate email body to this for tier-quality
+  reply_chain_max_turns: 3           # keep only last N turns of a thread
+  daily_total_usd: 0.15              # soft cap; agent aborts new calls past this
+
+# Retry policy (Instructor-driven on JSON parse failures).
+retries:
+  max_attempts: 3
+  escalate_to_quality_after: 3       # if tier-small still fails, retry once on tier-quality

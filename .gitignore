@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Project state and secrets
+.env
+data/
+*.db
+*.db-journal
+*.sqlite3
+
+# Voice — never commit
+voice_samples/
+voice_spec.md
+
+# OAuth credentials/tokens
+credentials.json
+token.json
+*.pickle
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
